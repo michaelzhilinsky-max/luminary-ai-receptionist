@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Luminary Genetics — AI Patient Receptionist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F3EE;
+    --surface: #FFFFFF;
+    --card: #FAF8F4;
+    --border: #E8E2D8;
+    --accent: #E8941A;
+    --accent-light: #FFF0DC;
+    --accent-hover: #CF7E10;
+    --olive: #7D7D50;
+    --olive-bg: #8B8B5A;
+    --gold: #C07A10;
+    --red: #C0392B;
+    --red-light: #FFF0EE;
+    --text: #1C1C1C;
+    --muted: #888880;
+    --bubble-ai: #F5F3EE;
+    --bubble-user: #FFF5E6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Helvetica Neue', Helvetica, Arial, sans-serif; height:100vh; overflow:hidden; }
+
+  /* ── Top Bar ── */
+  #topbar {
+    height:58px; background:var(--surface); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between; padding:0 24px;
+    position:relative; z-index:10;
+    box-shadow:0 1px 4px rgba(0,0,0,0.06);
+  }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand-divider { width:1px; height:28px; background:var(--border); }
+  .brand-sub { font-size:9px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; font-weight:500; }
+  .view-toggle {
+    display:flex; background:var(--bg); border:1.5px solid var(--border);
+    border-radius:30px; overflow:hidden; padding:3px;
+  }
+  .view-btn {
+    padding:7px 20px; font-size:11px; letter-spacing:0.8px; text-transform:uppercase;
+    cursor:pointer; border:none; background:transparent; color:var(--muted);
+    border-radius:30px; transition:all 0.2s; font-weight:500;
+  }
+  .view-btn.active { background:var(--accent); color:#fff; font-weight:700; box-shadow:0 2px 8px rgba(232,148,26,0.35); }
+  .status-dot { width:8px; height:8px; border-radius:50%; background:#4CAF50; box-shadow:0 0 6px rgba(76,175,80,0.6); }
+  .topbar-right { display:flex; align-items:center; gap:10px; font-size:11px; color:var(--muted); }
+
+  /* ── Views ── */
+  .view { display:none; height:calc(100vh - 58px); }
+  .view.active { display:flex; }
+
+  /* ══════════════════════════════
+     CUSTOMER VIEW
+  ══════════════════════════════ */
+  #customer-view {
+    align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at 20% 60%, rgba(232,148,26,0.08) 0%, transparent 55%),
+                radial-gradient(ellipse at 80% 20%, rgba(125,125,80,0.07) 0%, transparent 50%),
+                var(--bg);
+  }
+
+  .chat-shell {
+    width:420px; height:630px; background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; display:flex; flex-direction:column; overflow:hidden;
+    box-shadow:0 8px 40px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .chat-header {
+    padding:16px 18px; background:var(--olive-bg);
+    display:flex; align-items:center; gap:12px;
+  }
+  .agent-avatar {
+    width:40px; height:40px;
+    background:transparent;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .agent-info { flex:1; }
+  .agent-name { font-size:13px; font-weight:700; color:#fff; }
+  .agent-status { font-size:10px; color:rgba(255,255,255,0.8); display:flex; align-items:center; gap:4px; }
+  .agent-status::before { content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:#90EE90; }
+  .chat-badge { background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:#fff; font-size:9px; padding:2px 9px; border-radius:20px; letter-spacing:1.5px; font-weight:600; }
+
+  .chat-messages { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; scroll-behavior:smooth; background:var(--bg); }
+  .chat-messages::-webkit-scrollbar { width:3px; }
+  .chat-messages::-webkit-scrollbar-track { background:transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  .msg { max-width:85%; display:flex; flex-direction:column; gap:3px; }
+  .msg.ai { align-self:flex-start; }
+  .msg.user { align-self:flex-end; }
+  .bubble {
+    padding:11px 14px; border-radius:14px; font-size:13px; line-height:1.55;
+  }
+  .msg.ai .bubble { background:var(--surface); border:1px solid var(--border); border-bottom-left-radius:4px; color:var(--text); }
+  .msg.user .bubble { background:var(--olive-bg); border:none; border-bottom-right-radius:4px; color:#fff; }
+  .msg-time { font-size:9px; color:var(--muted); padding:0 4px; }
+  .msg.user .msg-time { text-align:right; }
+
+  .typing-indicator { align-self:flex-start; }
+  .typing-bubble { background:var(--surface); border:1px solid var(--border); padding:12px 16px; border-radius:14px; border-bottom-left-radius:4px; display:flex; gap:4px; align-items:center; }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--muted); animation:bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay:0.2s; }
+  .dot:nth-child(3) { animation-delay:0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+  .quick-replies { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .qr {
+    padding:5px 13px; background:var(--surface); border:1.5px solid var(--accent);
+    border-radius:30px; font-size:11px; color:var(--accent); cursor:pointer;
+    transition:all 0.15s; font-weight:500;
+  }
+  .qr:hover { background:var(--accent); color:#fff; }
+
+  .chat-input-bar {
+    padding:12px 14px; background:var(--surface); border-top:1px solid var(--border);
+    display:flex; gap:8px; align-items:center;
+  }
+  .chat-input {
+    flex:1; background:var(--bg); border:1.5px solid var(--border); border-radius:30px;
+    padding:9px 16px; color:var(--text); font-size:13px; outline:none;
+    transition:border-color 0.2s;
+  }
+  .chat-input:focus { border-color:var(--accent); }
+  .chat-input::placeholder { color:var(--muted); }
+  .send-btn {
+    width:36px; height:36px; background:var(--accent); border:none; border-radius:50%;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:background 0.15s; flex-shrink:0;
+    box-shadow:0 2px 8px rgba(232,148,26,0.4);
+  }
+  .send-btn:hover { background:var(--accent-hover); }
+  .send-btn svg { width:15px; height:15px; }
+
+  .escalate-bar {
+    padding:8px 14px; background:var(--card); border-top:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .escalate-bar span { font-size:10px; color:var(--muted); }
+  .escalate-btn {
+    padding:4px 14px; background:transparent; border:1.5px solid var(--olive); color:var(--olive);
+    border-radius:30px; font-size:10px; cursor:pointer; letter-spacing:0.5px; font-weight:500;
+    transition:all 0.15s;
+  }
+  .escalate-btn:hover { background:var(--olive); color:#fff; }
+
+  /* ══════════════════════════════
+     STAFF DASHBOARD VIEW
+  ══════════════════════════════ */
+  #staff-view { flex-direction:column; }
+
+  .dash-stats {
+    display:flex; gap:1px; background:var(--border); border-bottom:1px solid var(--border);
+  }
+  .stat {
+    flex:1; background:var(--surface); padding:14px 22px;
+    display:flex; align-items:center; gap:14px;
+  }
+  .stat-icon { font-size:22px; }
+  .stat-val { font-size:24px; font-weight:700; line-height:1; color:var(--text); }
+  .stat-label { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1.2px; margin-top:3px; }
+
+  .dash-body { display:flex; flex:1; overflow:hidden; }
+
+  /* Ticket list */
+  .ticket-list {
+    width:310px; background:var(--surface); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; overflow:hidden; flex-shrink:0;
+  }
+  .ticket-list-header {
+    padding:12px 16px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--card);
+  }
+  .ticket-list-header span { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; font-weight:600; }
+  .filter-btns { display:flex; gap:5px; }
+  .fbtn {
+    padding:3px 11px; font-size:10px; border-radius:30px; cursor:pointer; border:1.5px solid var(--border);
+    background:transparent; color:var(--muted); transition:all 0.15s; font-weight:500;
+  }
+  .fbtn.active { background:var(--accent-light); border-color:var(--accent); color:var(--accent); }
+
+  .tickets { overflow-y:auto; flex:1; }
+  .tickets::-webkit-scrollbar { width:3px; }
+  .tickets::-webkit-scrollbar-thumb { background:var(--border); }
+
+  .ticket {
+    padding:13px 16px; border-bottom:1px solid var(--border); cursor:pointer;
+    transition:background 0.15s; display:flex; flex-direction:column; gap:5px;
+  }
+  .ticket:hover { background:var(--card); }
+  .ticket.selected { background:var(--accent-light); border-left:3px solid var(--accent); }
+  .ticket-top { display:flex; align-items:center; justify-content:space-between; }
+  .ticket-name { font-size:12px; font-weight:700; color:var(--text); }
+  .ticket-time { font-size:10px; color:var(--muted); }
+  .ticket-preview { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ticket-bottom { display:flex; gap:5px; align-items:center; }
+  .tag {
+    padding:2px 8px; border-radius:30px; font-size:9px; letter-spacing:0.5px; text-transform:uppercase; font-weight:600;
+  }
+  .tag.urgent { background:#FFF0EE; color:#C0392B; border:1px solid #FFCDC8; }
+  .tag.medium { background:#FFF5DC; color:#C07A10; border:1px solid #F5DCA0; }
+  .tag.low { background:#F0F5E8; color:#5A7A2A; border:1px solid #C8DCA0; }
+  .tag.results { background:#EEF5FF; color:#3060B0; border:1px solid #C0D4F5; }
+  .tag.billing { background:#FFF5DC; color:var(--gold); border:1px solid #F5DCA0; }
+  .tag.scheduling { background:#F5EEFF; color:#7050B0; border:1px solid #D0C0F0; }
+  .tag.general { background:var(--card); color:var(--muted); border:1px solid var(--border); }
+  .tag.new { background:var(--accent-light); color:var(--accent); border:1px solid rgba(232,148,26,0.4); animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  /* Ticket detail */
+  .ticket-detail {
+    flex:1; display:flex; flex-direction:column; overflow:hidden;
+    background:var(--bg);
+  }
+  .detail-header {
+    padding:14px 22px; background:var(--surface); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .detail-name { font-size:14px; font-weight:700; color:var(--text); }
+  .detail-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .detail-actions { display:flex; gap:8px; }
+  .daction {
+    padding:7px 16px; border-radius:30px; font-size:11px; cursor:pointer; border:none;
+    letter-spacing:0.5px; transition:all 0.15s; font-weight:600;
+  }
+  .daction.resolve { background:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(232,148,26,0.3); }
+  .daction.resolve:hover { background:var(--accent-hover); }
+  .daction.escalate { background:transparent; color:var(--red); border:1.5px solid var(--red); }
+  .daction.escalate:hover { background:var(--red-light); }
+
+  .detail-convo { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+  .detail-convo::-webkit-scrollbar { width:3px; }
+  .detail-convo::-webkit-scrollbar-thumb { background:var(--border); }
+
+  .d-msg { display:flex; flex-direction:column; gap:4px; max-width:75%; }
+  .d-msg.customer { align-self:flex-start; }
+  .d-msg.agent { align-self:flex-end; }
+  .d-bubble {
+    padding:10px 14px; border-radius:14px; font-size:13px; line-height:1.55;
+  }
+  .d-msg.customer .d-bubble { background:var(--surface); border:1px solid var(--border); color:var(--text); }
+  .d-msg.agent .d-bubble { background:var(--olive-bg); color:#fff; }
+  .d-label { font-size:10px; color:var(--muted); padding:0 4px; }
+  .d-msg.agent .d-label { text-align:right; color:var(--accent); }
+
+  .ai-suggestion {
+    margin:0 20px 12px; padding:14px 16px; background:var(--accent-light);
+    border:1px solid rgba(232,148,26,0.3); border-radius:12px;
+  }
+  .ai-suggestion-label { font-size:10px; color:var(--accent); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:8px; display:flex; align-items:center; gap:6px; font-weight:700; }
+  .ai-suggestion-label::before { content:'✦'; font-size:8px; }
+  .ai-suggestion-text { font-size:12px; color:var(--text); line-height:1.6; }
+
+  .reply-bar {
+    padding:14px 20px; background:var(--surface); border-top:1px solid var(--border);
+    display:flex; gap:10px; align-items:flex-end;
+  }
+  .reply-input {
+    flex:1; background:var(--bg); border:1.5px solid var(--border); border-radius:12px;
+    padding:10px 13px; color:var(--text); font-size:13px; outline:none; resize:none;
+    min-height:40px; max-height:100px; transition:border-color 0.2s; font-family:inherit;
+  }
+  .reply-input:focus { border-color:var(--accent); }
+  .reply-input::placeholder { color:var(--muted); }
+  .approve-btn {
+    padding:10px 20px; background:var(--accent); color:#fff; border:none; border-radius:30px;
+    font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase;
+    cursor:pointer; transition:background 0.15s; white-space:nowrap;
+    box-shadow:0 2px 8px rgba(232,148,26,0.35);
+  }
+  .approve-btn:hover { background:var(--accent-hover); }
+
+  .empty-state {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:10px; color:var(--muted);
+  }
+  .empty-state-icon { font-size:40px; opacity:0.25; }
+  .empty-state-text { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; font-weight:500; }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div class="brand">
+    <!-- Actual Luminary Genetics logo from their CDN -->
+    <img
+      src="https://images.squarespace-cdn.com/content/v1/6552757a1bbc18743b580179/3a18fc40-1741-440a-b5a3-c764ff7f9aba/Luminary_Genetics_L_Color_Black+%281%29.png?format=300w"
+      alt="Luminary Genetics"
+      style="height:36px;width:auto;display:block;object-fit:contain;"
+    />
+    <div class="brand-divider"></div>
+    <div class="brand-sub">AI Patient Receptionist</div>
+  </div>
+
+  <div class="view-toggle">
+    <button class="view-btn active" onclick="switchView('customer', this)">Customer View</button>
+    <button class="view-btn" onclick="switchView('staff', this)">Staff Dashboard</button>
+  </div>
+
+  <div class="topbar-right">
+    <div class="status-dot"></div>
+    <span>AI Online</span>
+  </div>
+</div>
+
+<!-- ══ CUSTOMER VIEW ══ -->
+<div class="view active" id="customer-view">
+  <div class="chat-shell">
+    <div class="chat-header">
+      <div class="agent-avatar">
+        <svg viewBox="0 0 48 60" fill="none" xmlns="http://www.w3.org/2000/svg" width="32" height="40">
+          <circle cx="28" cy="20" r="19" fill="url(#chatOrb1)"/>
+          <circle cx="16" cy="46" r="13" fill="url(#chatOrb2)"/>
+          <defs>
+            <radialGradient id="chatOrb1" cx="38%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#FAD888"/>
+              <stop offset="40%" stop-color="#F5B040"/>
+              <stop offset="100%" stop-color="#EE6C10"/>
+            </radialGradient>
+            <radialGradient id="chatOrb2" cx="35%" cy="28%" r="70%">
+              <stop offset="0%" stop-color="#CCE0EE"/>
+              <stop offset="100%" stop-color="#88AABF"/>
+            </radialGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="agent-info">
+        <div class="agent-name">Luminary Assistant</div>
+        <div class="agent-status">Online · Typically replies instantly</div>
+      </div>
+      <div class="chat-badge">AI</div>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      <div class="msg ai">
+        <div class="bubble">Hi! I'm the Luminary Genetics support assistant. I can help you with test results, appointments, billing, and more. How can I help you today?</div>
+        <div class="msg-time">Just now</div>
+        <div class="quick-replies">
+          <span class="qr" onclick="sendQuick('Check my results status')">Results status</span>
+          <span class="qr" onclick="sendQuick('Schedule an appointment')">Appointments</span>
+          <span class="qr" onclick="sendQuick('Billing question')">Billing</span>
+          <span class="qr" onclick="sendQuick('How long does testing take?')">Turnaround time</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="escalate-bar">
+      <span>Need to speak with someone?</span>
+      <button class="escalate-btn" onclick="escalate()">Connect to Agent</button>
+    </div>
+
+    <div class="chat-input-bar">
+      <input class="chat-input" id="chat-input" placeholder="Type your message..." onkeydown="if(event.key==='Enter')sendMessage()"/>
+      <button class="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 8L14 2L10 8L14 14L2 8Z" fill="#fff" stroke="#fff" stroke-width="0.5" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ STAFF VIEW ══ -->
+<div class="view" id="staff-view">
+  <!-- Stats -->
+  <div class="dash-stats">
+    <div class="stat">
+      <div class="stat-icon">
+        <svg viewBox="0 0 22 22" fill="none" width="22" height="22">
+          <rect x="2" y="5" width="18" height="13" rx="2" stroke="#E8941A" stroke-width="1.5"/>
+          <path d="M2 9h18" stroke="#E8941A" stroke-width="1.5"/>
+          <path d="M7 13h4M7 16h2" stroke="#E8941A" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M7 5V3M15 5V3" stroke="#E8941A" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="stat-val" id="stat-open">8</div>
+        <div class="stat-label">Open Tickets</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">
+        <svg viewBox="0 0 22 22" fill="none" width="22" height="22">
+          <circle cx="11" cy="11" r="8.5" stroke="#7D7D50" stroke-width="1.5"/>
+          <path d="M11 6.5V11l3 2" stroke="#7D7D50" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="stat-val" style="color:var(--olive)">1.2m</div>
+        <div class="stat-label">Avg Response</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">
+        <svg viewBox="0 0 22 22" fill="none" width="22" height="22">
+          <circle cx="11" cy="11" r="8.5" stroke="#5A7A2A" stroke-width="1.5"/>
+          <path d="M7 11l3 3 5-5" stroke="#5A7A2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="stat-val" style="color:#5A7A2A" id="stat-resolved">14</div>
+        <div class="stat-label">Resolved Today</div>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">
+        <svg viewBox="0 0 22 22" fill="none" width="22" height="22">
+          <path d="M11 2l1.5 4h4l-3 2.5 1 4L11 10l-3.5 2.5 1-4L5.5 6h4L11 2Z" stroke="#E8941A" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle cx="11" cy="17.5" r="1.5" fill="#E8941A" opacity="0.6"/>
+        </svg>
+      </div>
+      <div>
+        <div class="stat-val" style="color:var(--accent)">91%</div>
+        <div class="stat-label">AI Handle Rate</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-body">
+    <!-- Ticket List -->
+    <div class="ticket-list">
+      <div class="ticket-list-header">
+        <span>Tickets</span>
+        <div class="filter-btns">
+          <button class="fbtn active" onclick="filterTickets('all',this)">All</button>
+          <button class="fbtn" onclick="filterTickets('urgent',this)">Urgent</button>
+        </div>
+      </div>
+      <div class="tickets" id="ticket-list"></div>
+    </div>
+
+    <!-- Ticket Detail -->
+    <div class="ticket-detail" id="ticket-detail">
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <svg viewBox="0 0 48 48" fill="none" width="48" height="48">
+            <path d="M8 10h32a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H14l-8 6V13a3 3 0 0 1 3-3Z" stroke="#C8C0B0" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M17 22h14M17 28h8" stroke="#C8C0B0" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="empty-state-text">Select a ticket to view</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+let selectedTicket = null;
+let msgCount = 0;
+
+const now = () => {
+  const d = new Date();
+  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+};
+
+// ── AI Response Engine ─────────────────────────────────────────────
+const responses = [
+  {
+    keys: ['result','report','ready','status','sample'],
+    category: 'results',
+    reply: `Your sample results are typically processed within **3–5 business days** from the date we receive your sample. Once ready, you'll receive an email notification with a link to your secure patient portal.\n\nIf it's been more than 5 business days, please share your sample ID and I'll look into it right away.`,
+    suggest: `Thank you for reaching out about your results. I can confirm our standard processing window is 3–5 business days. If you'd like me to check the specific status of your sample, please provide your sample ID or date of collection.`
+  },
+  {
+    keys: ['appointment','schedule','book','cancel','reschedule'],
+    category: 'scheduling',
+    reply: `I can help you with scheduling! Our available appointment slots are:\n\n• **Monday – Friday:** 8:00 AM – 5:00 PM\n• **Saturday:** 9:00 AM – 1:00 PM\n\nWould you like me to check availability for a specific date, or would you prefer a callback from our scheduling team?`,
+    suggest: `Regarding your scheduling request — I can check availability directly. Our online booking system is also available 24/7 at luminarygenetics.com/book. Would you like me to suggest the next available slot?`
+  },
+  {
+    keys: ['bill','billing','cost','price','charge','invoice','payment','insurance'],
+    category: 'billing',
+    reply: `For billing inquiries, I can help clarify:\n\n• **Insurance**: We work with most major providers. Your EOB will reflect coverage within 30 days.\n• **Out-of-pocket**: Payment plans are available — contact our billing dept.\n• **Invoices**: Accessible via your patient portal under "Billing."\n\nWould you like me to connect you with a billing specialist?`,
+    suggest: `This appears to be a billing inquiry. Our billing team handles insurance coordination, payment plans, and invoice disputes. I recommend connecting this customer with a billing specialist — their average wait time is currently under 3 minutes.`
+  },
+  {
+    keys: ['long','turnaround','when','time','days','week','wait'],
+    category: 'general',
+    reply: `Here's a breakdown of our typical turnaround times:\n\n• **Standard genetic panel:** 3–5 business days\n• **Embryo screening (PGT):** 7–10 business days\n• **STAT/Rush processing:** 24–48 hours (additional fee)\n\nAll timelines begin once your sample arrives at our lab. You'll get automated email updates at each stage.`,
+    suggest: `Customer is asking about turnaround times. Standard response covers all test types. Consider offering a rush processing option if they seem time-sensitive.`
+  },
+  {
+    keys: ['embryo','ivf','pgd','pgt','genetic','chromosome'],
+    category: 'results',
+    reply: `For embryo genetic testing (PGT), here's what to expect:\n\n• Results are sent **directly to your fertility clinic**, not to patients\n• Your clinic will review results with you during a consultation\n• The process typically takes **7–10 business days** post-biopsy\n\nFor questions specific to your results interpretation, your fertility specialist is the best point of contact. Is there anything else I can clarify?`,
+    suggest: `This is a PGT/embryo testing inquiry. Per our protocol, results go directly to the referring fertility clinic. Suggest the customer follow up with their clinic. Flag if they're requesting raw data directly — that requires a physician authorization form.`
+  },
+  {
+    keys: ['refund','money back','overcharge','wrong','mistake','error'],
+    category: 'billing',
+    urgent: true,
+    reply: `I'm sorry to hear about this issue — let me help get it resolved quickly.\n\nFor billing disputes or refund requests, our team typically resolves them within **2 business days**. To process this:\n\n1. I'll flag your case as priority\n2. A billing specialist will contact you within 4 hours\n\nCan you share the invoice number or date of service so we can pull up your account?`,
+    suggest: `⚠ URGENT — Billing dispute / potential refund request. Escalate to billing lead. Customer may be experiencing a billing error. Pull account history before responding to verify charge legitimacy. Priority resolution SLA: 2 business days.`
+  },
+  {
+    keys: ['speak','human','person','agent','representative','talk','call'],
+    category: 'general',
+    reply: `Of course! I'm connecting you with a live agent now.\n\n⏱ **Estimated wait:** Under 3 minutes\n📞 You can also reach us directly at **(800) 555-0192**, Mon–Fri 8AM–6PM PT.\n\nA team member will be with you shortly. Is there anything I can prepare for them in advance?`,
+    suggest: `Customer is requesting human escalation. Transfer to available agent. Context: See conversation history above for full inquiry details. Suggested opening: "Hi [Name], I see you've been chatting with our AI assistant about [topic] — I'm here to help!"`,
+    escalate: true
+  }
+];
+
+function getResponse(text) {
+  const lower = text.toLowerCase();
+  for (const r of responses) {
+    if (r.keys.some(k => lower.includes(k))) return r;
+  }
+  return {
+    category: 'general',
+    reply: `Thanks for reaching out to Luminary Genetics! I want to make sure I give you the right information.\n\nCould you tell me a bit more about what you need help with? For example:\n• Test results or sample status\n• Scheduling or appointments\n• Billing or insurance\n• Understanding your genetic report`,
+    suggest: `General inquiry — customer's intent unclear. Review message and route to appropriate department. Common categories: Results (30%), Scheduling (25%), Billing (20%), General (25%).`
+  };
+}
+
+// ── Chat (Customer View) ───────────────────────────────────────────
+function appendMsg(text, type, showQR = false) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `msg ${type}`;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  div.appendChild(bubble);
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = now();
+  div.appendChild(time);
+
+  if (showQR && type === 'ai') {
+    const qrs = document.createElement('div');
+    qrs.className = 'quick-replies';
+    qrs.innerHTML = `
+      <span class="qr" onclick="sendQuick('What are your hours?')">Hours</span>
+      <span class="qr" onclick="sendQuick('I need a refund')">Refund</span>
+      <span class="qr" onclick="sendQuick('Speak to a human agent')">Live agent</span>
+    `;
+    div.appendChild(qrs);
+  }
+
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+
+  // Add ticket to dashboard
+  msgCount++;
+  addLiveTicket(text, type);
+}
+
+function showTyping() {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ai typing-indicator';
+  div.id = 'typing';
+  div.innerHTML = `<div class="typing-bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  appendMsg(text, 'user');
+
+  showTyping();
+  const r = getResponse(text);
+  setTimeout(() => {
+    removeTyping();
+    appendMsg(r.reply, 'ai', true);
+  }, 1200 + Math.random() * 600);
+}
+
+function sendQuick(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function escalate() {
+  appendMsg("I'd like to speak with a live agent please.", 'user');
+  showTyping();
+  setTimeout(() => {
+    removeTyping();
+    appendMsg('Connecting you now — estimated wait is under 3 minutes. A team member will join this chat shortly. You can also call us at **(800) 555-0192**.', 'ai');
+  }, 1000);
+}
+
+// ── Tickets (Staff Dashboard) ──────────────────────────────────────
+const seedTickets = [
+  { id:1, name:'Sarah M.', preview:'Hi, I submitted my sample 6 days ago...', time:'2m ago', urgency:'urgent', category:'results', msgs:[
+    {from:'customer',text:'Hi, I submitted my sample 6 days ago and still haven\'t received my results. I\'m getting really anxious. Can you help?'},
+    {from:'agent',text:'Hi Sarah, I completely understand your concern. Let me pull up your account right now to check the status.'}
+  ], suggest:'Sample received 6 days ago — exceeds standard 5-day window. Check lab processing queue for this sample ID. Likely cause: batch delay or additional QC review. Offer 10% service credit for the delay per policy SLA-3B.'},
+  { id:2, name:'James R.', preview:'I was charged twice for the same test...', time:'15m ago', urgency:'urgent', category:'billing', msgs:[
+    {from:'customer',text:'I was charged twice for the same test — $380 appeared on my statement two times on June 14th. This is unacceptable.'},
+  ], suggest:'⚠ Duplicate charge detected. Pull payment records for June 14th. If confirmed, issue immediate refund for $380 and send apology email per billing policy. Flag for finance review.'},
+  { id:3, name:'Priya K.', preview:'When will my embryo results be ready?', time:'32m ago', urgency:'medium', category:'results', msgs:[
+    {from:'customer',text:'My embryo biopsy was sent on June 10th. My clinic hasn\'t heard back yet. It\'s been 6 days. Can you update me?'},
+  ], suggest:'PGT results route to fertility clinic, not patient directly. Confirm sample receipt on June 10th and check lab status. If within SLA, reassure patient. If past 10 days, escalate to lab lead.'},
+  { id:4, name:'David L.', preview:'How do I read my genetic report?', time:'1h ago', urgency:'low', category:'general', msgs:[
+    {from:'customer',text:'I received my genetic report but I\'m honestly confused by all the terminology. Is there a guide or someone who can walk me through it?'},
+  ], suggest:'Educational inquiry — patient received report but needs interpretation help. Send "Understanding Your Genetic Report" PDF guide. Offer complimentary 15-min genetic counseling call if confusion persists.'},
+  { id:5, name:'Anna T.', preview:'I need to reschedule my appointment', time:'2h ago', urgency:'low', category:'scheduling', msgs:[
+    {from:'customer',text:'I have an appointment for June 20th at 10am but I need to reschedule to any time after June 25th if possible.'},
+  ], suggest:'Simple reschedule request. Check availability after June 25th and offer 2–3 options. Confirm via email once booked. No urgency flags.'},
+  { id:6, name:'Marcus W.', preview:'Does my insurance cover this?', time:'3h ago', urgency:'medium', category:'billing', msgs:[
+    {from:'customer',text:'I\'m about to order the full carrier screening panel. My insurance is Blue Shield PPO. Do you know if this is typically covered?'},
+  ], suggest:'Insurance eligibility check — Blue Shield PPO. Carrier screening panels have ~70% coverage rate with this provider. Recommend patient call member services or we can run a pre-auth check. Attach insurance FAQ doc.'},
+  { id:7, name:'Liu W.', preview:'Is there a rush option available?', time:'4h ago', urgency:'low', category:'general', msgs:[
+    {from:'customer',text:'My fertility specialist needs the results by June 22nd for our embryo transfer. Is there any way to expedite processing?'},
+  ], suggest:'Rush processing request — time-sensitive. STAT option adds 24–48hr turnaround for $150 fee. Confirm sample is already in lab before offering this. If not yet received, flag for priority intake.'},
+  { id:8, name:'Emily S. (NEW)', preview:'Just submitted my first sample today...', time:'Just now', urgency:'low', category:'general', isNew:true, msgs:[
+    {from:'customer',text:'Hi! I just dropped off my sample today for the first time. What should I expect next and how will I know when results are ready?'},
+  ], suggest:'New patient first-time inquiry. Send onboarding welcome sequence: (1) sample receipt confirmation, (2) "What to Expect" guide, (3) patient portal setup instructions. Reassure with timeline info.'},
+];
+
+let tickets = [...seedTickets];
+let activeFilter = 'all';
+
+function renderTickets() {
+  const list = document.getElementById('ticket-list');
+  list.innerHTML = '';
+  const filtered = activeFilter === 'all' ? tickets : tickets.filter(t => t.urgency === activeFilter);
+  filtered.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'ticket' + (selectedTicket?.id === t.id ? ' selected' : '');
+    div.onclick = () => selectTicket(t.id);
+    div.innerHTML = `
+      <div class="ticket-top">
+        <span class="ticket-name">${t.name}</span>
+        <span class="ticket-time">${t.time}</span>
+      </div>
+      <div class="ticket-preview">${t.preview}</div>
+      <div class="ticket-bottom">
+        <span class="tag ${t.urgency}">${t.urgency}</span>
+        <span class="tag ${t.category}">${t.category}</span>
+        ${t.isNew ? '<span class="tag new">NEW</span>' : ''}
+      </div>
+    `;
+    list.appendChild(div);
+  });
+  document.getElementById('stat-open').textContent = tickets.length;
+}
+
+function selectTicket(id) {
+  selectedTicket = tickets.find(t => t.id === id);
+  if (selectedTicket?.isNew) selectedTicket.isNew = false;
+  renderTickets();
+  renderDetail();
+}
+
+function renderDetail() {
+  const detail = document.getElementById('ticket-detail');
+  if (!selectedTicket) {
+    detail.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" width="48" height="48"><path d="M8 10h32a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H14l-8 6V13a3 3 0 0 1 3-3Z" stroke="#C8C0B0" stroke-width="2" stroke-linejoin="round"/><path d="M17 22h14M17 28h8" stroke="#C8C0B0" stroke-width="2" stroke-linecap="round"/></svg></div><div class="empty-state-text">Select a ticket to view</div></div>`;
+    return;
+  }
+  const t = selectedTicket;
+  detail.innerHTML = `
+    <div class="detail-header">
+      <div>
+        <div class="detail-name">${t.name}</div>
+        <div class="detail-meta">${t.category} · ${t.time} · <span style="color:${t.urgency==='urgent'?'#C0392B':t.urgency==='medium'?'#C07A10':'#5A7A2A'}">${t.urgency} priority</span></div>
+      </div>
+      <div class="detail-actions">
+        <button class="daction resolve" onclick="resolveTicket(${t.id})">✓ Resolve</button>
+        <button class="daction escalate">↑ Escalate</button>
+      </div>
+    </div>
+    <div class="detail-convo" id="detail-convo">
+      ${t.msgs.map(m => `
+        <div class="d-msg ${m.from}">
+          <div class="d-label">${m.from === 'customer' ? t.name : '✦ AI Agent'}</div>
+          <div class="d-bubble">${m.text}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="ai-suggestion">
+      <div class="ai-suggestion-label">AI Suggested Action</div>
+      <div class="ai-suggestion-text">${t.suggest}</div>
+    </div>
+    <div class="reply-bar">
+      <textarea class="reply-input" id="reply-input" placeholder="Type a reply or edit the AI suggestion above..." rows="1"></textarea>
+      <button class="approve-btn" onclick="sendReply(${t.id})">Send ↗</button>
+    </div>
+  `;
+}
+
+function resolveTicket(id) {
+  tickets = tickets.filter(t => t.id !== id);
+  selectedTicket = null;
+  const resolved = document.getElementById('stat-resolved');
+  resolved.textContent = parseInt(resolved.textContent) + 1;
+  renderTickets();
+  renderDetail();
+}
+
+function sendReply(id) {
+  const input = document.getElementById('reply-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const t = tickets.find(t => t.id === id);
+  if (t) {
+    t.msgs.push({ from: 'agent', text });
+    input.value = '';
+    renderDetail();
+    const convo = document.getElementById('detail-convo');
+    if (convo) convo.scrollTop = convo.scrollHeight;
+  }
+}
+
+function filterTickets(filter, btn) {
+  activeFilter = filter;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTickets();
+}
+
+function addLiveTicket(text, type) {
+  if (type !== 'user') return;
+  const r = getResponse(text);
+  const names = ['Alex P.', 'Jordan M.', 'Taylor R.', 'Casey L.', 'Morgan K.'];
+  tickets.unshift({
+    id: Date.now(),
+    name: names[Math.floor(Math.random()*names.length)] + ' (LIVE)',
+    preview: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+    time: 'Just now',
+    urgency: r.urgent ? 'urgent' : 'low',
+    category: r.category,
+    isNew: true,
+    msgs: [{ from: 'customer', text }],
+    suggest: r.suggest
+  });
+  document.getElementById('stat-open').textContent = tickets.length;
+  if (document.getElementById('staff-view').classList.contains('active')) renderTickets();
+}
+
+// ── View Switcher ──────────────────────────────────────────────────
+function switchView(view, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(view + '-view').classList.add('active');
+  btn.classList.add('active');
+  if (view === 'staff') renderTickets();
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+renderTickets();
+</script>
+</body>
+</html>
